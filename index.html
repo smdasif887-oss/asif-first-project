@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Thyroid Panel Intake (HTML/JS)</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --panel:#ffffff; --text:#0f172a; --muted:#475569; --blue:#2563eb; --blue-2:#1d4ed8;
+    --emerald:#059669; --rose:#e11d48; --amber:#b45309; --sky:#0369a1;
+    --ring: 0 0 0 3px rgba(37,99,235,.25);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(#f8fafc,#eef2ff);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;color:var(--text)}
+  .container{max-width:960px;margin:0 auto;padding:24px}
+  h1{font-size:28px;margin:0 0 4px}
+  .sub{color:#64748b;font-size:13px}
+  .stepper{display:flex;gap:8px;margin:16px 0 24px}
+  .step{height:8px;border-radius:999px;background:#cbd5e1;flex:1}
+  .step.active{background:var(--blue)}
+  .card{background:var(--panel);border-radius:20px;box-shadow:0 10px 24px rgba(2,6,23,.08);padding:20px}
+  label span{font-size:12px;color:#334155}
+  input,select{border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;outline:none}
+  input:focus,select:focus{box-shadow:var(--ring);border-color:var(--blue)}
+  .grid{display:grid;gap:16px}
+  @media(min-width:768px){.g-3{grid-template-columns:repeat(3,1fr)}.g-2{grid-template-columns:repeat(2,1fr)}}
+  .right{display:flex;justify-content:end}
+  .btn{border:0;border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--blue);color:#fff}
+  .btn.primary:hover{background:var(--blue-2)}
+  .btn.secondary{background:#e2e8f0}
+  .btn.good{background:#10b981;color:#fff}
+  .btn.good:hover{filter:brightness(.95)}
+  .section-title{font-size:18px;font-weight:700;margin:0 0 8px}
+  .pair{display:grid;grid-template-columns:1fr auto;align-items:center;margin-bottom:8px}
+  .hint{font-size:11px;color:#64748b}
+  .badge{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:999px;padding:6px 10px;font-size:13px;font-weight:600}
+  .b-pos{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}
+  .b-neg{background:#fef2f2;color:#991b1b;border-color:#fecaca}
+  .b-low{background:#fffbeb;color:#92400e;border-color:#fde68a}
+  .b-nor{background:#e0f2fe;color:#075985;border-color:#bae6fd}
+  .b-null{background:#f1f5f9;color:#334155;border-color:#cbd5e1}
+  .summary{background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px}
+  .muted{color:#64748b;font-size:12px}
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .modal{background:#fff;width:min(720px,100%);border-radius:18px;box-shadow:0 30px 60px rgba(2,6,23,.25);overflow:hidden}
+  .modal-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #e2e8f0}
+  .modal-b{height:360px;overflow:auto;padding:16px;background:#f8fafc}
+  .modal-f{padding:12px 16px;border-top:1px solid #e2e8f0}
+  .bubble{max-width:85%;padding:8px 12px;border-radius:16px;box-shadow:0 4px 10px rgba(2,6,23,.08);font-size:14px}
+  .sys{background:#fff;border:1px solid #e2e8f0;border-bottom-left-radius:4px}
+  .usr{background:var(--blue);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+  .trend{display:inline-block;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:999px;padding:4px 8px;font-size:12px;margin:4px 6px 0 0}
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Thyroid Panel Intake</h1>
+      <div class="sub">HTML + JavaScript (no framework). Demo UI for TT4, T4U, FTI, TBG with symptom-assisted suggestions.</div>
+    </header>
+
+    <div class="stepper">
+      <div class="step active" id="s1"></div>
+      <div class="step" id="s2"></div>
+    </div>
+
+    <!-- Step 1 -->
+    <section class="card" id="step1">
+      <div class="section-title">Patient Details</div>
+      <div class="grid g-3">
+        <label>
+          <span>Name</span>
+          <input id="name" placeholder="Full name" />
+        </label>
+        <label>
+          <span>Age</span>
+          <input id="age" type="number" min="0" placeholder="Age" />
+        </label>
+        <label>
+          <span>Sex</span>
+          <select id="sex">
+            <option>Female</option>
+            <option>Male</option>
+          </select>
+        </label>
+      </div>
+      <div class="right" style="margin-top:12px">
+        <button class="btn primary" id="nextBtn" title="Next">Next: Symptoms & Measurements</button>
+      </div>
+    </section>
+
+    <!-- Step 2 -->
+    <section class="card" id="step2" style="display:none;">
+      <div class="pair">
+        <div class="section-title">Symptoms & Measurements</div>
+        <button class="btn primary" id="openChat">Open Symptoms Chat</button>
+      </div>
+
+      <!-- Measurements Grid -->
+      <div class="grid g-2">
+        <!-- TT4 -->
+        <div class="card" style="padding:14px">
+          <div class="pair">
+            <h3 style="margin:0;font-size:16px">TT4</h3>
+            <div class="hint">Normal: <span id="tt4Norm"></span></div>
+          </div>
+          <div class="grid g-2">
+            <label>
+              <span>TT4_measured</span>
+              <input id="tt4Measured" type="number" step="0.1" placeholder="Enter value"/>
+            </label>
+            <div>
+              <span class="hint">TT4</span><br/>
+              <span id="tt4Badge" class="badge b-null">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- T4U -->
+        <div class="card" style="padding:14px">
+          <div class="pair">
+            <h3 style="margin:0;font-size:16px">T4U</h3>
+            <div class="hint">Normal: <span id="t4uNorm"></span></div>
+          </div>
+          <div class="grid g-2">
+            <label>
+              <span>T4U_measured</span>
+              <input id="t4uMeasured" type="number" step="0.1" placeholder="Enter value"/>
+            </label>
+            <div>
+              <span class="hint">T4U</span><br/>
+              <span id="t4uBadge" class="badge b-null">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FTI -->
+        <div class="card" style="padding:14px">
+          <div class="pair">
+            <h3 style="margin:0;font-size:16px">FTI</h3>
+            <div class="hint">Normal: <span id="ftiNorm"></span></div>
+          </div>
+          <div class="grid g-2">
+            <label>
+              <span>FTI_measured</span>
+              <input id="ftiMeasured" type="number" step="0.1" placeholder="Enter value"/>
+            </label>
+            <div>
+              <span class="hint">FTI</span><br/>
+              <span id="ftiBadge" class="badge b-null">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TBG -->
+        <div class="card" style="padding:14px">
+          <div class="pair">
+            <h3 style="margin:0;font-size:16px">TBG</h3>
+            <div class="hint">Normal: <span id="tbgNorm"></span></div>
+          </div>
+          <div class="grid g-2">
+            <label>
+              <span>TBG_measured</span>
+              <input id="tbgMeasured" type="number" step="0.1" placeholder="Enter value"/>
+            </label>
+            <div>
+              <span class="hint">TBG</span><br/>
+              <span id="tbgBadge" class="badge b-null">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary" style="margin-top:12px">
+        <div class="section-title" style="font-size:16px">Summary</div>
+        <p class="muted" id="patientLine">Patient: — (— yrs, Female)</p>
+        <div id="overall">All values in normal range (based on entered data).</div>
+      </div>
+      <div class="muted" style="margin-top:8px">Disclaimer: This tool is for demonstration/education only and does not provide medical advice.</div>
+    </section>
+  </div>
+
+  <!-- Modal: Symptoms Chat -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modal-h">
+        <strong>Symptoms Chat</strong>
+        <button class="btn secondary" id="closeChat">✕</button>
+      </div>
+      <div class="modal-b" id="chatBody">
+        <div class="bubble sys">Tell me your symptoms (e.g., “weight loss, palpitations, heat intolerance”). I'll suggest trends for TT4, T4U, FTI, and TBG.</div>
+      </div>
+      <div class="modal-f">
+        <div style="display:flex;gap:8px">
+          <input id="chatInput" class="" placeholder="Type symptoms…" style="flex:1;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;outline:none"/>
+          <button class="btn primary" id="sendMsg">Send</button>
+        </div>
+        <div id="trendRow"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px">
+          <button class="btn secondary" id="resetChat">Reset Chat</button>
+          <button class="btn good" id="applySuggest">Apply Suggestions to Measurements</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ----- Rules (from your spec) -----
+const RULES = {
+  TT4: { normalMin: 4.5, normalMax: 12.5 }, // >12.5 => Negative
+  T4U: { normalMin: 25, normalMax: 38 },    // >38   => Positive
+  FTI: { normalMin: 1.4, normalMax: 4.2 },  // >4.2  => Positive
+  TBG: { normalMin: 12, normalMax: 30 }     // >30   => Positive
+};
+
+// DOM refs
+const s1 = document.getElementById('s1');
+const s2 = document.getElementById('s2');
+const step1 = document.getElementById('step1');
+const step2 = document.getElementById('step2');
+const nextBtn = document.getElementById('nextBtn');
+
+const nameEl = document.getElementById('name');
+const ageEl = document.getElementById('age');
+const sexEl = document.getElementById('sex');
+
+const tt4Measured = document.getElementById('tt4Measured');
+const t4uMeasured = document.getElementById('t4uMeasured');
+const ftiMeasured = document.getElementById('ftiMeasured');
+const tbgMeasured = document.getElementById('tbgMeasured');
+
+const tt4Badge = document.getElementById('tt4Badge');
+const t4uBadge = document.getElementById('t4uBadge');
+const ftiBadge = document.getElementById('ftiBadge');
+const tbgBadge = document.getElementById('tbgBadge');
+
+const tt4Norm = document.getElementById('tt4Norm');
+const t4uNorm = document.getElementById('t4uNorm');
+const ftiNorm = document.getElementById('ftiNorm');
+const tbgNorm = document.getElementById('tbgNorm');
+
+const patientLine = document.getElementById('patientLine');
+const overallEl = document.getElementById('overall');
+
+// Modal
+const overlay = document.getElementById('overlay');
+const openChat = document.getElementById('openChat');
+const closeChat = document.getElementById('closeChat');
+const chatBody = document.getElementById('chatBody');
+const chatInput = document.getElementById('chatInput');
+const sendMsg = document.getElementById('sendMsg');
+const resetChat = document.getElementById('resetChat');
+const applySuggest = document.getElementById('applySuggest');
+const trendRow = document.getElementById('trendRow');
+
+// Init norm labels
+function formatRange({normalMin, normalMax}){return `${normalMin}–${normalMax}`}
+
+tt4Norm.textContent = formatRange(RULES.TT4);
+ t4uNorm.textContent = formatRange(RULES.T4U);
+ ftiNorm.textContent = formatRange(RULES.FTI);
+ tbgNorm.textContent = formatRange(RULES.TBG);
+
+// Step change
+nextBtn.addEventListener('click', ()=>{
+  const nm = nameEl.value.trim();
+  const ag = ageEl.value.trim();
+  if(!nm || !ag){
+    alert('Please enter name and age.');
+    return;
+  }
+  step1.style.display='none';
+  step2.style.display='block';
+  s1.classList.add('active');
+  s2.classList.add('active');
+  renderSummary();
+});
+
+[nameEl, ageEl, sexEl].forEach(el=> el.addEventListener('input', renderSummary));
+[tt4Measured, t4uMeasured, ftiMeasured, tbgMeasured].forEach(el=> el.addEventListener('input', reevaluate));
+
+function renderSummary(){
+  const nm = nameEl.value || '—';
+  const ag = ageEl.value || '—';
+  const sx = sexEl.value || 'Female';
+  patientLine.textContent = `Patient: ${nm} (${ag} yrs, ${sx})`;
+  reevaluate();
+}
+
+function classifyTT4(x){
+  if(isNaN(x)) return ['—','b-null'];
+  if(x > RULES.TT4.normalMax) return ['Negative','b-neg'];
+  if(x < RULES.TT4.normalMin) return ['Below Normal','b-low'];
+  return ['Normal','b-nor'];
+}
+function classifyT4U(x){
+  if(isNaN(x)) return ['—','b-null'];
+  if(x > RULES.T4U.normalMax) return ['Positive','b-pos'];
+  if(x < RULES.T4U.normalMin) return ['Below Normal','b-low'];
+  return ['Normal','b-nor'];
+}
+function classifyFTI(x){
+  if(isNaN(x)) return ['—','b-null'];
+  if(x > RULES.FTI.normalMax) return ['Positive','b-pos'];
+  if(x < RULES.FTI.normalMin) return ['Below Normal','b-low'];
+  return ['Normal','b-nor'];
+}
+function classifyTBG(x){
+  if(isNaN(x)) return ['—','b-null'];
+  if(x > RULES.TBG.normalMax) return ['Positive','b-pos'];
+  if(x < RULES.TBG.normalMin) return ['Below Normal','b-low'];
+  return ['Normal','b-nor'];
+}
+
+function reevaluate(){
+  const t1 = parseFloat(tt4Measured.value);
+  const t2 = parseFloat(t4uMeasured.value);
+  const t3 = parseFloat(ftiMeasured.value);
+  const t4 = parseFloat(tbgMeasured.value);
+  const [v1,c1]=classifyTT4(t1); tt4Badge.textContent=v1; tt4Badge.className=`badge ${c1}`;
+  const [v2,c2]=classifyT4U(t2); t4uBadge.textContent=v2; t4uBadge.className=`badge ${c2}`;
+  const [v3,c3]=classifyFTI(t3); ftiBadge.textContent=v3; ftiBadge.className=`badge ${c3}`;
+  const [v4,c4]=classifyTBG(t4); tbgBadge.textContent=v4; tbgBadge.className=`badge ${c4}`;
+
+  const parts=[];
+  if(v1!=='—' && v1!=='Normal') parts.push(`TT4: ${v1}`);
+  if(v2!=='—' && v2!=='Normal') parts.push(`T4U: ${v2}`);
+  if(v3!=='—' && v3!=='Normal') parts.push(`FTI: ${v3}`);
+  if(v4!=='—' && v4!=='Normal') parts.push(`TBG: ${v4}`);
+  overallEl.textContent = parts.length? parts.join(' · ') : 'All values in normal range (based on entered data).';
+}
+
+// ---- Chat logic ----
+const symptomMap = [
+  { keys:["weight loss","palpitation","palpitations","tremor","heat intolerance","anxiety","sweating","restless","insomnia"], effect:{TT4:'high', T4U:'high', FTI:'high', TBG:'normal'} },
+  { keys:["weight gain","fatigue","cold intolerance","dry skin","constipation","hair loss","depression","slow"], effect:{TT4:'low', T4U:'low', FTI:'low', TBG:'normal'} },
+  { keys:["pregnant","estrogen","oral contraceptive","ocp"], effect:{TT4:'high', T4U:'low', FTI:'normal', TBG:'high'} }
+];
+
+let scores = {TT4:0,T4U:0,FTI:0,TBG:0};
+
+function analyzeSymptoms(text){
+  const t = text.toLowerCase();
+  const sc = {TT4:0,T4U:0,FTI:0,TBG:0};
+  symptomMap.forEach(g=>{
+    if(g.keys.some(k=> t.includes(k))){
+      if(g.effect.TT4==='high') sc.TT4+=1; if(g.effect.TT4==='low') sc.TT4-=1;
+      if(g.effect.T4U==='high') sc.T4U+=1; if(g.effect.T4U==='low') sc.T4U-=1;
+      if(g.effect.FTI==='high') sc.FTI+=1; if(g.effect.FTI==='low') sc.FTI-=1;
+      if(g.effect.TBG==='high') sc.TBG+=1; if(g.effect.TBG==='low') sc.TBG-=1;
+    }
+  });
+  return sc;
+}
+
+function addBubble(text, role){
+  const div=document.createElement('div');
+  div.className='bubble '+(role==='user'?'usr':'sys');
+  div.textContent=text;
+  chatBody.appendChild(div);
+  chatBody.scrollTop=chatBody.scrollHeight;
+}
+
+function renderTrends(){
+  trendRow.innerHTML='';
+  const map=[['TT4',scores.TT4],['T4U',scores.T4U],['FTI',scores.FTI],['TBG',scores.TBG]];
+  map.forEach(([label,score])=>{
+    const span=document.createElement('span');
+    span.className='trend';
+    const desc = score>0? '↑ likely high' : score<0? '↓ likely low' : '→ unclear';
+    span.textContent = `${label}: ${desc}`;
+    trendRow.appendChild(span);
+  });
+}
+
+openChat.addEventListener('click', ()=>{ overlay.style.display='flex'; chatInput.focus(); });
+closeChat.addEventListener('click', ()=>{ overlay.style.display='none'; });
+
+sendMsg.addEventListener('click', ()=>{
+  const text = chatInput.value.trim();
+  if(!text) return;
+  addBubble(text,'user');
+  const sc = analyzeSymptoms(text);
+  scores.TT4 += sc.TT4; scores.T4U += sc.T4U; scores.FTI += sc.FTI; scores.TBG += sc.TBG;
+  const explanation = [
+    sc.TT4>0? 'TT4 → likely high' : sc.TT4<0? 'TT4 → likely low' : 'TT4 → unclear',
+    sc.T4U>0? 'T4U → likely high' : sc.T4U<0? 'T4U → likely low' : 'T4U → unclear',
+    sc.FTI>0? 'FTI → likely high' : sc.FTI<0? 'FTI → likely low' : 'FTI → unclear',
+    sc.TBG>0? 'TBG → likely high' : sc.TBG<0? 'TBG → likely low' : 'TBG → unclear'
+  ].join(' | ');
+  addBubble(explanation,'system');
+  renderTrends();
+  chatInput.value='';
+  chatInput.focus();
+});
+
+chatInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendMsg.click(); });
+
+resetChat.addEventListener('click', ()=>{
+  chatBody.innerHTML='';
+  addBubble("Tell me your symptoms (e.g., “weight loss, palpitations, heat intolerance”). I'll suggest trends for TT4, T4U, FTI, and TBG.", 'system');
+  scores = {TT4:0,T4U:0,FTI:0,TBG:0};
+  renderTrends();
+});
+
+applySuggest.addEventListener('click', ()=>{
+  const small = 0.1;
+  if(scores.TT4>0) tt4Measured.value = (RULES.TT4.normalMax + small).toFixed(1);
+  else if(scores.TT4<0) tt4Measured.value = (RULES.TT4.normalMin - small).toFixed(1);
+
+  if(scores.T4U>0) t4uMeasured.value = (RULES.T4U.normalMax + 1).toFixed(1);
+  else if(scores.T4U<0) t4uMeasured.value = (RULES.T4U.normalMin - 1).toFixed(1);
+
+  if(scores.FTI>0) ftiMeasured.value = (RULES.FTI.normalMax + small).toFixed(1);
+  else if(scores.FTI<0) ftiMeasured.value = (RULES.FTI.normalMin - small).toFixed(1);
+
+  if(scores.TBG>0) tbgMeasured.value = (RULES.TBG.normalMax + 1).toFixed(1);
+  else if(scores.TBG<0) tbgMeasured.value = (RULES.TBG.normalMin - 1).toFixed(1);
+
+  reevaluate();
+});
+
+// First render of trends
+renderTrends();
+</script>
+</body>
+</html>
